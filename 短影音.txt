@@ -1,0 +1,712 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>短影音腳本生成器</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+  <style>
+    /* 基本樣式與藍色調優化 */
+    body { font-family: 'Inter', sans-serif; background: #f0f3f8; color: #111827; } /* 淺藍灰色底色 */
+    .card { 
+        background: white; 
+        border-radius: 1.25rem; /* 稍微更圓潤 */
+        box-shadow: 0 10px 30px rgba(0,0,0,.08); /* 更明顯的陰影 */
+        padding: 2rem; /* 增加內邊距 */
+        border: 1px solid #e5e7eb; /* 輕微邊框 */
+    }
+    
+    /* 按鈕樣式 */
+    .btn { border-radius: 9999px; padding: .6rem 1.5rem; font-weight: 600; transition: all 0.2s; }
+    .btn-primary { 
+        background: #0284c7; 
+        color: #fff; 
+        box-shadow: 0 4px 10px rgba(2, 132, 199, 0.4);
+    }
+    .btn-primary:hover:not(:disabled) { background: #0369a1; box-shadow: 0 6px 15px rgba(2, 132, 199, 0.5); }
+    .btn-ghost { background: #eef2ff; color: #0284c7; border: 1px solid #c7d2fe; } /* 淺藍色系按鈕 */
+    .btn-ghost:hover:not(:disabled) { background: #dbeafe; } /* 懸停時更深的藍色 */
+    
+    /* 禁用狀態 */
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; box-shadow: none; }
+
+    /* 程式碼與提示樣式 */
+    .code { 
+      background: #0f172a; 
+      color: #e2e8f0; 
+      border-radius: .75rem; 
+      padding: 1.5rem;  /* 增加內邊距 */
+      overflow: auto; 
+      font-size: 0.875rem;
+    }
+    .muted { color:#6b7280; font-size:12px }
+    .warn { color:#dc2626; font-weight: 700; } 
+    .input-style {
+        padding: 0.75rem;
+        border: 1px solid #cbd5e1;
+        border-radius: 0.75rem;
+        transition: border-color 0.2s;
+    }
+    .input-style:focus {
+        border-color: #0284c7;
+        outline: none;
+        box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.2);
+    }
+    
+    /* 表格樣式，使其在 .code (深色背景) 中可讀 */
+    .markdown-output table {
+        width: 100%;
+        border-collapse: collapse;
+        margin: 1rem 0;
+    }
+    .markdown-output th, 
+    .markdown-output td {
+        border: 1px solid #374151; /* 灰色邊框 */
+        padding: 0.5rem 0.75rem;
+        text-align: left;
+    }
+    .markdown-output th {
+        background-color: #1f2937; /* 表頭深色 */
+    }
+    .markdown-output tr:nth-child(even) {
+        background-color: #11182a; /* 斑馬紋 */
+    }
+    .markdown-output h1,
+    .markdown-output h2,
+    .markdown-output h3 {
+        font-weight: 600;
+        margin-top: 1.5rem;
+        margin-bottom: 0.5rem;
+    }
+  </style>
+</head>
+<body>
+  <header class="bg-white shadow-sm">
+    <div class="max-w-4xl mx-auto px-4 py-8">
+      <h1 class="text-4xl font-extrabold mb-2 text-sky-700">短影音腳本生成器 🎬</h1>
+      <p class="text-gray-600">此版本支援 OpenAI 及 Gemini API，金鑰僅儲存在本機瀏覽器。</p>
+    </div>
+  </header>
+
+  <main class="max-w-4xl mx-auto px-4 space-y-8 pt-10 pb-24">
+    <div class="card">
+      <h2 class="text-2xl font-semibold mb-4 text-gray-800">第一步：輸入你的 API Key</h2>
+      
+      <p class="text-gray-600 mb-6">請填寫至少一個 API Key。</p>
+
+      <div>
+        <label for="openaiApiKey" class="block text-sm font-medium text-gray-700 mb-2">OpenAI API Key (sk-)</label>
+        <div class="flex flex-col sm:flex-row gap-3 sm:items-center">
+          <input id="openaiApiKey" type="password" placeholder="sk-xxxxxxxxxxxxxxxx" class="flex-1 input-style">
+          <div class="flex gap-3">
+            <button id="btnSaveOpenAIKey" class="btn btn-ghost flex-1 sm:flex-auto">儲存</button>
+            <button id="btnClearOpenAIKey" class="btn btn-ghost flex-1 sm:flex-auto">清除</button>
+          </div>
+        </div>
+        <p id="openaiKeyHint" class="muted mt-2"></p>
+      </div>
+
+      <div class="pt-5 mt-5 border-t border-gray-200">
+        <label for="geminiApiKey" class="block text-sm font-medium text-gray-700 mb-2">Gemini API Key (AIza)</label>
+        <div class="flex flex-col sm:flex-row gap-3 sm:items-center">
+          <input id="geminiApiKey" type="password" placeholder="AIzaSyAxxxxxxxxxxxxxxxxx" class="flex-1 input-style">
+          <div class="flex gap-3">
+            <button id="btnSaveGeminiKey" class="btn btn-ghost flex-1 sm:flex-auto">儲存</button>
+            <button id="btnClearGeminiKey" class="btn btn-ghost flex-1 sm:flex-auto">清除</button>
+          </div>
+        </div>
+        <p id="geminiKeyHint" class="muted mt-2"></p>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2 class="text-2xl font-semibold mb-4 text-gray-800">第二步：貼上文章或逐字稿</h2>
+      
+      <div class="mb-4">
+        <label for="fileUpload" class="block text-sm font-medium text-gray-700 mb-2">或上傳 .txt / .srt 檔案：</label>
+        <input type="file" id="fileUpload" accept=".txt,.srt" class="block w-full text-sm text-gray-500
+          file:mr-4 file:py-2 file:px-4
+          file:rounded-full file:border-0
+          file:text-sm file:font-semibold
+          file:bg-sky-50 file:text-sky-700
+          hover:file:bg-sky-100
+          cursor-pointer
+        ">
+        <p id="fileUploadHint" class="muted mt-2"></p>
+      </div>
+
+      <div class="flex items-center justify-between mb-3 text-sm">
+        <div class="text-gray-700">建議字數：<span id="charLimit" class="font-semibold text-sky-600"></span> 字</div>
+        <div class="text-gray-700">已輸入 (不含空行)：<span id="charCount" class="font-semibold text-sky-600">0</span>／建議範圍內剩餘：<span id="charRemain" class="font-semibold text-sky-600">0</span></div>
+      </div>
+      <textarea id="inputText" rows="10" placeholder="請貼上逐字稿、文章內容，或從上方上傳檔案...（注意：長文可能超出模型單次處理限制）" class="w-full input-style"></textarea>
+      <p class="muted mt-2">提示：若內容過長，請自行精簡，以避免超出模型的 Token 限制導致生成失敗。</p>
+    </div>
+
+    <div class="card">
+      <h2 class="text-2xl font-semibold mb-4 text-gray-800">第三步：選擇影片型態與模型</h2>
+      
+            <div class="space-y-3 mb-6 p-5 bg-sky-50 rounded-lg border border-sky-100">
+        <label class="flex items-start gap-3 cursor-pointer">
+          <input type="radio" name="mode" value="podcast" class="mt-1 accent-sky-600">
+          <span><strong>Podcast 一鏡到底型：</strong>提供 5 段 45–75 秒重點片段</span>
+        </label>
+        <label class="flex items-start gap-3 cursor-pointer">
+          <input type="radio" name="mode" value="topic" checked class="mt-1 accent-sky-600">
+          <span><strong>議題型：</strong>3 段 45–75 秒旁白腳本 + 建議畫面</span>
+        </label>
+        <label class="flex items-start gap-3 cursor-pointer">
+          <input type="radio" name="mode" value="people" class="mt-1 accent-sky-600">
+          <span><strong>人物故事型：：</strong>3 段 45–75 秒原音摘錄 + 旁白 + 畫面</span>
+        </label>
+      </div>
+
+            <div class="flex flex-col sm:flex-row gap-4 mb-6 p-5 bg-indigo-50 rounded-lg border border-indigo-100">
+        <div class="flex-1">
+          <label for="targetAudience" class="block text-sm font-medium text-gray-700 mb-2">目標受眾：</label>
+          <select id="targetAudience" class="input-style text-sm w-full">
+            <option value="一般大眾" selected>一般大眾 (預設)</option>
+            <option value="學生/青少年">學生/青少年 (口語化、貼近生活)</option>
+            <option value="老師/教育工作者">老師/教育工作者 (結構化、專業)</option>
+            <option value="家長/親子關係">家長/親子關係 (情感、實用建議等)</option>
+            <option value="商業人士/專業領域">商業人士/專業領域 (精準、商業化)</option>
+          </select>
+        </div>
+        <div class="flex-1">
+          <label for="scriptTone" class="block text-sm font-medium text-gray-700 mb-2">腳本語氣/風格：</label>
+          <select id="scriptTone" class="input-style text-sm w-full">
+            <option value="中性專業" selected>中性專業 (預設)</option>
+            <option value="熱情有趣">熱情有趣 (活潑、幽默)</option>
+            <option value="深度感人">深度感人 (情感、啟發)</option>
+            <option value="新聞報導">新聞報導 (客觀、即時)</option>
+            <option value="資訊整理">資訊整理 (條列式、邏輯清晰)</option>
+          </select>
+        </div>
+      </div>
+            <div class="flex flex-wrap items-center gap-4 pt-5 mt-5 border-t border-gray-200">
+        <label class="text-sm text-gray-700 font-medium">選擇模型：</label>
+        <select id="modelSelect" class="input-style text-sm">
+          <optgroup label="OpenAI (需要 sk- Key)">
+            <option value="openai:gpt-4o-mini" selected>GPT-4o mini（建議）</option> 
+            <option value="openai:gpt-4o">GPT-4o（高階推理）</option>
+            <option value="openai:gpt-3.5-turbo">GPT-3.5 Turbo（低成本）</option>
+          </optgroup>
+          <optgroup label="Google (需要 AIza Key)">
+            <option value="gemini:gemini-2.5-flash">Gemini 2.5 Flash（高CP值、快速）</option>
+            <option value="gemini:gemini-2.5-pro">Gemini 2.5 Pro（進階推理）</option>
+          </optgroup>
+        </select>
+      </div>
+      <p class="muted mt-3">請選擇與您所填寫 API Key 相符的模型。</p>
+    </div>
+
+    <div class="card">
+      <h2 class="text-2xl font-semibold mb-4 text-gray-800">第四步：生成腳本</h2>
+      <button id="btnGenerate" class="btn btn-primary" disabled>確認生成</button>
+      <p id="sysMsg" class="text-sm text-gray-600 mt-4"></p>
+    </div>
+
+    <div class="card">
+      <h2 class="text-2xl font-semibold mb-4 text-gray-800">結果：</h2>
+      <div class="flex flex-col sm:flex-row gap-3 mb-4">
+        <button id="btnCopy" class="btn btn-ghost">複製結果</button>
+        <button id="btnDownload" class="btn btn-ghost">下載 .txt</button>
+      </div>
+      <p id="copyMsg" class="text-sm text-gray-600 mb-4 h-5"></p>
+      
+      <div id="output" class="code markdown-output" style="min-height: 100px; white-space: normal;">請輸入至少一個 API Key 並貼上文章以開始生成。</div>
+    </div>
+  </main>
+
+  <script>
+  // === 配置參數 ===
+  // 字數限制改為 60000
+  const INPUT_CHAR_LIMIT = 60000; 
+  const USE_TIMEOUT_MS = 120_000; // 2分鐘超時
+
+  // === 狀態儲存鍵值 ===
+  const KEY_OPENAI = 'user_openai_key';
+  const KEY_GEMINI = 'user_gemini_key';
+  const MASK = '********';
+
+  // === DOM 元素引用 ===
+  const el = id => document.getElementById(id);
+  
+  const openaiKeyInput = el('openaiApiKey');
+  const btnSaveOpenAIKey = el('btnSaveOpenAIKey');
+  const btnClearOpenAIKey = el('btnClearOpenAIKey');
+  const openaiKeyHint = el('openaiKeyHint');
+
+  const geminiKeyInput = el('geminiApiKey');
+  const btnSaveGeminiKey = el('btnSaveGeminiKey');
+  const btnClearGeminiKey = el('btnClearGeminiKey');
+  const geminiKeyHint = el('geminiKeyHint');
+  
+  const generateBtn = el('btnGenerate');
+  const output = el('output');
+  const sysMsg = el('sysMsg');
+  const copyMsg = el('copyMsg'); 
+  
+  const modelSelect = el('modelSelect');
+  const inputText = el('inputText');
+  const charLimit = el('charLimit');
+  const charCount = el('charRemain').previousElementSibling; 
+  const charRemain = el('charRemain');
+  const modeRadios = document.querySelectorAll('input[name="mode"]');
+
+  // 【新增】進階選項的 DOM 引用
+  const targetAudience = el('targetAudience');
+  const scriptTone = el('scriptTone');
+
+  const fileUpload = el('fileUpload');
+  const fileUploadHint = el('fileUploadHint');
+
+  const controlElements = [generateBtn, modelSelect, inputText, ...modeRadios, targetAudience, scriptTone]; // 更新控制元素列表
+
+  // === 狀態初始化 ===
+  let userOpenAIKey = localStorage.getItem(KEY_OPENAI) || '';
+  let userGeminiKey = localStorage.getItem(KEY_GEMINI) || '';
+
+  function loadKeys() {
+    if (userOpenAIKey) {
+      openaiKeyInput.value = MASK;
+      openaiKeyHint.textContent = `✅ 已儲存 OpenAI Key：sk-****${userOpenAIKey.slice(-4)}`;
+    } else {
+      openaiKeyInput.value = '';
+      openaiKeyHint.textContent = '請輸入 OpenAI Key';
+    }
+
+    if (userGeminiKey) {
+      geminiKeyInput.value = MASK;
+      geminiKeyHint.textContent = `✅ 已儲存 Gemini Key：AIza****${userGeminiKey.slice(-4)}`;
+    } else {
+      geminiKeyInput.value = '';
+      geminiKeyHint.textContent = '請輸入 Gemini Key';
+    }
+  }
+
+  loadKeys();
+  charLimit.textContent = INPUT_CHAR_LIMIT.toLocaleString();
+  updateCharCounter();
+  updateGenerateButtonState();
+  
+  // === 結果區提示詞小幫手 ===
+  function showCopyMessage(message, isError = false) {
+    copyMsg.textContent = message;
+    if (isError) {
+        copyMsg.className = 'text-sm text-red-600 mb-4 h-5';
+    } else if (message === '') { // 清除
+        copyMsg.className = 'text-sm text-gray-600 mb-4 h-5';
+    } else { // 成功
+        copyMsg.className = 'text-sm text-green-600 mb-4 h-5'; 
+    }
+  }
+
+  // === UI 控制：字數計數與按鈕狀態 ===
+  function updateCharCounter() {
+    // 更新字數計算邏輯，移除空行
+    const rawText = inputText.value;
+    const processedText = rawText.replace(/^\s*[\r\n]/gm, ''); // 移除空行
+    const len = processedText.length;
+    
+    charCount.textContent = len.toLocaleString();
+    const remain = INPUT_CHAR_LIMIT - len;
+
+    charRemain.textContent = remain.toLocaleString();
+    
+    if (remain < 0) {
+      charRemain.classList.add('warn');
+    } else {
+      charRemain.classList.remove('warn');
+    }
+    updateGenerateButtonState();
+  }
+  inputText.addEventListener('input', updateCharCounter);
+  modelSelect.addEventListener('change', updateGenerateButtonState); 
+  
+  function updateGenerateButtonState() {
+    const [provider, modelName] = modelSelect.value.split(':');
+    
+    // 檢查輸入時也使用 "不含空行" 的標準
+    const hasInput = inputText.value.replace(/^\s*[\r\n]/gm, '').trim().length > 0;
+    
+    let hasKey = false;
+    if (provider === 'openai') {
+      hasKey = Boolean(userOpenAIKey);
+    } 
+    else if (provider === 'gemini') {
+      hasKey = Boolean(userGeminiKey);
+    }
+
+    generateBtn.disabled = !(hasKey && hasInput);
+
+    if (!hasKey) {
+      sysMsg.textContent = `請先儲存有效的 ${provider.toUpperCase()} API Key，才能使用 ${modelName} 模型。`;
+    } else {
+      sysMsg.textContent = '已就緒，點擊確認生成。';
+    }
+  }
+
+  function setControlsDisabled(disabled) {
+    controlElements.forEach(el => el.disabled = disabled);
+    openaiKeyInput.disabled = disabled; 
+    btnSaveOpenAIKey.disabled = disabled;
+    btnClearOpenAIKey.disabled = disabled;
+    geminiKeyInput.disabled = disabled; 
+    btnSaveGeminiKey.disabled = disabled;
+    btnClearGeminiKey.disabled = disabled;
+    fileUpload.disabled = disabled; // 禁用檔案上傳
+  }
+
+  // === Key 處理邏輯 (OpenAI) ===
+  btnSaveOpenAIKey.addEventListener('click', () => {
+    const rawVal = openaiKeyInput.value;
+    const val = rawVal.replace(/\s/g, '').trim(); 
+
+    if (val === MASK && userOpenAIKey) {
+        openaiKeyHint.textContent = `✅ 金鑰未變更：sk-****${userOpenAIKey.slice(-4)}（已儲存）`;
+        return; 
+    }
+    const API_KEY_REGEX = /^sk-(proj-)?[a-zA-Z0-9_-]{40,}$/;
+    if (!API_KEY_REGEX.test(val)) {
+      openaiKeyHint.innerHTML = '<span class="warn">格式錯誤（必須以 sk- 或 sk-proj- 開頭，且長度足夠）。</span>';
+      return;
+    }
+    localStorage.setItem(KEY_OPENAI, val);
+    userOpenAIKey = val;
+    loadKeys(); 
+    updateGenerateButtonState();
+  });
+
+  btnClearOpenAIKey.addEventListener('click', () => {
+    localStorage.removeItem(KEY_OPENAI);
+    userOpenAIKey = '';
+    loadKeys();
+    updateGenerateButtonState();
+  });
+  
+  // === Key 處理邏輯 (Gemini) ===
+  btnSaveGeminiKey.addEventListener('click', () => {
+    const rawVal = geminiKeyInput.value;
+    const val = rawVal.replace(/\s/g, '').trim(); 
+
+    if (val === MASK && userGeminiKey) {
+        geminiKeyHint.textContent = `✅ 金鑰未變更：AIza****${userGeminiKey.slice(-4)}（已儲存）`;
+        return; 
+    }
+    const API_KEY_REGEX = /^AIzaSy[a-zA-Z0-9_-]{33,45}$/; 
+    if (!API_KEY_REGEX.test(val)) {
+      geminiKeyHint.innerHTML = '<span class="warn">格式錯誤（必須以 AIzaSy 開頭，且長度足夠，約 39-49 個字元）。</span>';
+      return;
+    }
+    localStorage.setItem(KEY_GEMINI, val);
+    userGeminiKey = val;
+    loadKeys(); 
+    updateGenerateButtonState();
+  });
+
+  btnClearGeminiKey.addEventListener('click', () => {
+    localStorage.removeItem(KEY_GEMINI);
+    userGeminiKey = '';
+    loadKeys();
+    updateGenerateButtonState();
+  });
+
+  // === 檔案上傳處理 ===
+  function handleFileUpload(event) {
+    const file = event.target.files[0];
+    if (!file) {
+      fileUploadHint.textContent = '';
+      return;
+    }
+    
+    // 再次檢查 (雖然 accept 屬性有幫助)
+    const isTxt = file.type === 'text/plain';
+    const isSrt = file.name.toLowerCase().endsWith('.srt');
+    
+    if (!isTxt && !isSrt) {
+      fileUploadHint.textContent = '❌ 檔案格式錯誤，僅支援 .txt 與 .srt';
+      fileUploadHint.classList.add('warn');
+      event.target.value = null; // 清除 input
+      return;
+    }
+
+    const reader = new FileReader();
+
+    reader.onload = (e) => {
+      try {
+        const text = e.target.result;
+        inputText.value = text;
+        // 手動觸發 input 事件，以更新字數統計和按鈕狀態
+        inputText.dispatchEvent(new Event('input', { bubbles: true }));
+        fileUploadHint.textContent = `✅ 已載入檔案：${file.name} (${file.size.toLocaleString()} bytes)`;
+        fileUploadHint.classList.remove('warn');
+      } catch (readError) {
+          fileUploadHint.textContent = `❌ 讀取檔案內容時發生錯誤: ${readError.message}`;
+          fileUploadHint.classList.add('warn');
+      }
+    };
+
+    reader.onerror = () => {
+      fileUploadHint.textContent = '❌ 讀取檔案失敗。請檢查瀏覽器權限。';
+      fileUploadHint.classList.add('warn');
+    };
+
+    // 預設使用 UTF-8 讀取，這對 .srt 和多數 .txt 格式是標準的
+    // 注意：若使用者上傳 Big5 編碼的 .txt，這裡讀取會是亂碼。
+    reader.readAsText(file, 'UTF-8');
+    
+    // 清空 input value 讓使用者可以重覆上傳同一個檔案
+    event.target.value = null;
+  }
+  fileUpload.addEventListener('change', handleFileUpload);
+
+
+  // === 核心 API 呼叫函式 (支援 OpenAI/Gemini) ===
+  async function callChatCompletions({ provider, modelName, prompt, signal }) {
+    const MAX_RETRY = 3;
+    let attempt = 0;
+    let lastErr;
+    let apiKey = provider === 'openai' ? userOpenAIKey : userGeminiKey;
+    let systemMessageContent = '你是一個有幫助、專業的助理。';
+    
+    // 從提示詞中解析 System Message
+    const promptLines = prompt.split('\n');
+    if (promptLines[0].startsWith('你是')) {
+        systemMessageContent = promptLines[0];
+        prompt = promptLines.slice(1).join('\n').trim(); 
+    }
+    
+    while (attempt < MAX_RETRY) {
+      try {
+        let url, headers, body;
+
+        if (provider === 'openai') {
+          url = 'https://api.openai.com/v1/chat/completions';
+          headers = {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${apiKey}`,
+          };
+          body = JSON.stringify({
+            model: modelName,
+            messages: [
+              { role: 'system', content: systemMessageContent },
+              { role: 'user', content: prompt }
+            ], 
+            temperature: 0.7,
+            stream: false,
+          });
+
+        } else if (provider === 'gemini') {
+          url = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${apiKey}`;
+          headers = {
+            'Content-Type': 'application/json',
+          };
+          body = JSON.stringify({
+            contents: [
+              { role: 'user', parts: [{ text: `${systemMessageContent}\n\n${prompt}` }] }
+            ],
+            generationConfig: {
+                temperature: 0.7,
+            }
+          });
+        }
+        
+        const res = await fetch(url, { method: 'POST', headers, body, signal });
+        const raw = await res.text();
+        let data;
+        try { data = JSON.parse(raw); } catch { data = null; }
+
+        if (!res.ok) {
+          const msg = data?.error?.message || raw || `HTTP ${res.status}`;
+          if (res.status === 429) { 
+            const backoff = Math.min(2000 * (attempt + 1), 8000);
+            await new Promise(r => setTimeout(r, backoff));
+            attempt++;
+            lastErr = new Error(`HTTP 429｜${msg}`);
+            continue; 
+          }
+          throw new Error(`HTTP ${res.status} ${res.statusText}｜${msg}`);
+        }
+
+        let textOut = '';
+        if (provider === 'openai') {
+            textOut = data?.choices?.[0]?.message?.content || ''; 
+        } else if (provider === 'gemini') {
+            textOut = data?.candidates?.[0]?.content?.parts?.[0]?.text || 'Gemini 輸出內容為空，可能被安全過濾。';
+            if (!textOut && data?.candidates?.[0]?.finishReason === 'SAFETY') {
+                 throw new Error(`Gemini 輸出被內容安全過濾 (SAFETY)`);
+            }
+            if (!textOut && data?.error) {
+                 throw new Error(`Gemini API 錯誤: ${data.error.message}`);
+            }
+        }
+        return textOut;
+
+      } catch (e) {
+        if (e.name === 'AbortError') throw e;
+        lastErr = e;
+        const backoff = Math.min(1500 * (attempt + 1), 6000);
+        await new Promise(r => setTimeout(r, backoff));
+        attempt++; 
+      }
+    }
+    throw lastErr || new Error('呼叫失敗，請檢查網路連線或稍後再試');
+  }
+
+  // === 更新任務腳本以納入進階選項 ===
+  function buildScriptPrompt(mode, sourceText) {
+    // 1. 取得進階選項的值
+    const audience = targetAudience.value;
+    const tone = scriptTone.value;
+
+    // 2. 設定基礎提示詞 (System Message)
+    let base = `你是一個專門協助數位影音企劃的助理，使用者的主要對象是影音編輯與企劃同事。目標是接收使用者提供的文字內容或檔案，根據不同需求快速產出對應的成品。請用繁體中文撰寫。請優先使用 Markdown 表格 (table) 格式來組織你的輸出內容。`;
+    
+    // 3. 根據影片型態調整任務
+    let task = '';
+    if (mode === 'podcast') task = '請選出 5 段 45–75 秒可一鏡到底的重點片段，附時間碼與重點。';
+    else if (mode === 'topic') task = '請寫出 3 段 45–75 秒議題型旁白腳本 + 建議畫面。';
+    else task = '請寫出 3 段 45–75 秒人物故事型腳本，包含原音摘錄、大意與建議畫面。';
+    
+    // 4. 整合進階選項到任務中
+    const instruction = `請根據以下【原文】內容，完成上述任務。同時，**請確保腳本是為【目標受眾: ${audience}】撰寫，並使用【語氣/風格: ${tone}】來呈現。**`;
+
+    return `${base}
+${task}
+${instruction}
+
+【原文】
+${sourceText}`;
+  }
+
+  // === 生成主流程 (不變) ===
+  generateBtn.addEventListener('click', async () => {
+    showCopyMessage('', false); 
+  
+    const raw = inputText.value;
+    const processedRaw = raw.replace(/^\s*[\r\n]/gm, '').trim(); 
+    
+    if (!processedRaw) {
+        sysMsg.textContent = '請先貼上內容！';
+        return;
+    }
+    
+    const [provider, modelName] = modelSelect.value.split(':');
+    let apiKeyUsed = provider === 'openai' ? userOpenAIKey : userGeminiKey;
+    
+    if (!apiKeyUsed) {
+        sysMsg.textContent = `請先輸入你的 ${provider.toUpperCase()} API Key！`;
+        return;
+    }
+    
+    if (processedRaw.length > INPUT_CHAR_LIMIT) {
+        if (!confirm(`警告：您貼上的內容 (${processedRaw.length} 字) 已超出建議限制 (${INPUT_CHAR_LIMIT} 字)。\n\n直接傳送給模型可能會因為 Token 數超限而失敗。確定要繼續嗎？`)) {
+            sysMsg.textContent = '生成已取消。請精簡內容後再試。';
+            return;
+        }
+    }
+
+    setControlsDisabled(true); 
+    output.textContent = '⏳ 正在生成中... (請耐心等待)'; 
+    sysMsg.textContent = `使用 ${provider.toUpperCase()} (Model: ${modelName}) 撰寫腳本…`;
+    
+    const mode = document.querySelector('input[name="mode"]:checked')?.value || 'topic';
+    
+    const ac = new AbortController();
+    const timeout = setTimeout(() => ac.abort(), USE_TIMEOUT_MS);
+
+    try {
+      const scriptPrompt = buildScriptPrompt(mode, raw.trim()); 
+      const result = await callChatCompletions({ provider, modelName, prompt: scriptPrompt, signal: ac.signal });
+
+      output.innerHTML = marked.parse(result); 
+      sysMsg.textContent = '✅ 已完成 (可直接選取表格貼到 Google Sheets)';
+    
+    } catch (err) {
+      let errorMsg = '';
+      if (err.name === 'AbortError') {
+        errorMsg = '❌ 錯誤：操作超時，已終止請求。';
+        sysMsg.textContent = '請求已超時（網路連線、內容過長或模型延遲）。';
+      
+      } else if (err.message.includes('HTTP 401')) {
+        errorMsg = `❌ 錯誤：${provider.toUpperCase()} Key 無效或授權失敗 (HTTP 401)。`;
+        sysMsg.textContent = `請檢查您的 ${provider.toUpperCase()} API Key 是否正確且有效。`;
+      
+      } else if (err.message.includes('HTTP 429')) {
+        errorMsg = `❌ 錯誤：${err?.message || 'HTTP 429'}`;
+        sysMsg.textContent = `錯誤：已達 ${provider.toUpperCase()} API 速率或額度上限 (Quota)。請登入該平台檢查您的帳單與付款設定。`;
+      
+      } else if (err.message.includes('400') && err.message.includes('maximum context length')) {
+        errorMsg = '❌ 錯誤：輸入內容過長，超過模型最大 Token 限制。';
+        sysMsg.textContent = '請精簡您的文章內容後再試。';
+      
+      } else {
+        errorMsg = `❌ 錯誤：${err?.message || err.toString()}`;
+        sysMsg.textContent = '發生錯誤（請檢查 Key、用量或主控台）。';
+      }
+      
+      output.textContent = errorMsg; // 錯誤訊息使用 textContent
+      console.error(err);
+    
+    } finally {
+      clearTimeout(timeout);
+      setControlsDisabled(false);
+      updateGenerateButtonState();
+    }
+  });
+
+  // === 複製 / 下載 (不變) ===
+  el('btnCopy').addEventListener('click', async () => {
+    const html = output.innerHTML;
+    const text = output.textContent; // 備用的純文字
+
+    if (!text || text.startsWith('❌ 錯誤') || text.startsWith('請輸入')) {
+        showCopyMessage('請先生成有效的內容。', true);
+        return;
+    }
+    
+    try {
+        const blob = new Blob([html], { type: 'text/html' });
+        // @ts-ignore
+        const item = new ClipboardItem({
+            'text/html': blob,
+            'text/plain': new Blob([text], { type: 'text/plain' })
+        });
+        // @ts-ignore
+        await navigator.clipboard.write([item]);
+        showCopyMessage('✅ 已複製表格 (可貼到 Google Docs/Sheets)', false);
+    
+    } catch (error) {
+        // 如果富文本失敗 (例如瀏覽器不支援)，則降級回純文字
+        try {
+            await navigator.clipboard.writeText(text);
+            showCopyMessage('✅ 已複製純文字 (富文本複製失敗)', false);
+        } catch (err2) {
+            showCopyMessage('❌ 複製失敗，瀏覽器權限不足。', true);
+            console.error(err2);
+        }
+    }
+  });
+
+  el('btnDownload').addEventListener('click', () => {
+    const text = output.textContent; 
+    if (!text || text.startsWith('❌ 錯誤') || text.startsWith('請輸入')) {
+        showCopyMessage('請先生成有效的內容。', true);
+        return;
+    }
+    const blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = '短影音腳本.txt';
+    a.click();
+    showCopyMessage('✅ 已開始下載 .txt 檔案', false);
+  });
+  </script>
+</body>
+</html>
+
